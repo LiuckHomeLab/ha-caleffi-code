@@ -154,15 +154,18 @@ class CaleffiClient:
         )
         if status in (401, 403):
             raise CaleffiAuthError("Credenziali Caleffi non valide")
-        if status >= 400 or not isinstance(data, dict) or not data.get("token"):
+        token, refresh = extract_tokens(data)
+        if status >= 400 or not token:
             _LOGGER.warning(
-                "Caleffi login failed HTTP %s: %s", status, str(data)[:300]
+                "Caleffi login failed HTTP %s, payload keys: %s",
+                status,
+                list(data.keys()) if isinstance(data, dict) else type(data).__name__,
             )
             raise CaleffiConnectionError(
                 f"Login Caleffi fallito (HTTP {status})"
             )
-        self._token = data["token"]
-        self._refresh_token = data.get("refresh_token")
+        self._token = token
+        self._refresh_token = refresh
 
     async def _refresh(self) -> bool:
         if not self._refresh_token:
@@ -181,9 +184,10 @@ class CaleffiClient:
                 data = await resp.json(content_type=None)
         except (aiohttp.ClientError, asyncio.TimeoutError):
             return False
-        if isinstance(data, dict) and data.get("token"):
-            self._token = data["token"]
-            self._refresh_token = data.get("refresh_token", self._refresh_token)
+        token, refresh = extract_tokens(data)
+        if token:
+            self._token = token
+            self._refresh_token = refresh or self._refresh_token
             return True
         return False
 
