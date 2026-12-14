@@ -35,6 +35,9 @@
     "binary_sensor": {
       "zone_problem": {
         "name": "Allarme zona"
+      },
+      "heating_active": {
+        "name": "Riscaldamento attivo"
       }
     },
     "climate": {
@@ -51,6 +54,14 @@
             }
           }
         }
+      }
+    },
+    "sensor": {
+      "zone_temperature": {
+        "name": "Temperatura zona"
+      },
+      "active_zones": {
+        "name": "Zone accese"
       }
     }
   }
