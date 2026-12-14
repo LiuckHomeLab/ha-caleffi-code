@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Caleffi CODE",
+        "description": "Inserisci email e password dell'app Caleffi CODE.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Credenziali non valide",
+      "cannot_connect": "Impossibile connettersi al cloud Caleffi",
+      "tls_error": "Errore TLS: possibile certificato client richiesto dal server",
+      "no_gateways": "Nessun gateway trovato per questo account",
+      "unknown": "Errore imprevisto"
+    },
+    "abort": {
+      "already_configured": "Account già configurato"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Caleffi CODE",
+        "data": {
+          "scan_interval_min": "Intervallo aggiornamento (minuti)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "zone_problem": {
+        "name": "Allarme zona"
+      }
+    },
+    "climate": {
+      "_": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Auto",
+              "eco": "Eco",
+              "holiday": "Vacanza",
+              "manual": "Manuale",
+              "party": "Boost",
+              "cleaning": "Pulizia"
+            }
+          }
+        }
+      }
+    }
+  }
+}

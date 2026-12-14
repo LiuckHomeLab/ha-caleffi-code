@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Caleffi CODE",
+        "description": "Enter your Caleffi CODE app email and password.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid credentials",
+      "cannot_connect": "Cannot connect to the Caleffi cloud",
+      "tls_error": "TLS error: the server may require a client certificate",
+      "no_gateways": "No gateways found for this account",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "Account already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Caleffi CODE",
+        "data": {
+          "scan_interval_min": "Update interval (minutes)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "zone_problem": {
+        "name": "Zone alarm"
+      }
+    },
+    "climate": {
+      "_": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "auto": "Auto",
+              "eco": "Eco",
+              "holiday": "Holiday",
+              "manual": "Manual",
+              "party": "Boost",
+              "cleaning": "Cleaning"
+            }
+          }
+        }
+      }
+    }
+  }
+}
