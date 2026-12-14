@@ -141,6 +141,7 @@ class CaleffiClient:
                 f"client (mTLS) richiesto dal server ({err})"
             ) from err
         except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            _LOGGER.warning("Caleffi network error %s %s: %r", method, url, err)
             raise CaleffiConnectionError(f"Errore di rete Caleffi: {err}") from err
 
     async def login(self) -> None:
@@ -154,6 +155,9 @@ class CaleffiClient:
         if status in (401, 403):
             raise CaleffiAuthError("Credenziali Caleffi non valide")
         if status >= 400 or not isinstance(data, dict) or not data.get("token"):
+            _LOGGER.warning(
+                "Caleffi login failed HTTP %s: %s", status, str(data)[:300]
+            )
             raise CaleffiConnectionError(
                 f"Login Caleffi fallito (HTTP {status})"
             )
