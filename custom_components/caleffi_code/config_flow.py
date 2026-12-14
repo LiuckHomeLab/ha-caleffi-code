@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -18,6 +19,8 @@ from .api import (
     CaleffiConnectionError,
     CaleffiTlsError,
 )
+_LOGGER = logging.getLogger(__name__)
+
 from .const import CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN, DOMAIN
 
 
@@ -49,6 +52,7 @@ class CaleffiConfigFlow(ConfigFlow, domain=DOMAIN):
             except CaleffiConnectionError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
+                _LOGGER.exception("Caleffi CODE config flow failed")
                 errors["base"] = "unknown"
             else:
                 if not gateways:

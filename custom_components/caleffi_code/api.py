@@ -90,6 +90,28 @@ def parse_zone(raw: dict[str, Any], code_sn: str) -> dict[str, Any]:
     }
 
 
+def extract_tokens(data):
+    """Extract (token, refresh_token) from login/refresh payloads.
+
+    Real payload (verified 2026-12-15): {user: {...}, refresh_token: ...,
+    jwt: {token: ...}}. Also accept flat token/refresh variants.
+    """
+    if not isinstance(data, dict):
+        return None, None
+    token = data.get("token")
+    if isinstance(token, dict):
+        token = token.get("token") or token.get("access_token")
+    jwt = data.get("jwt")
+    if not token and isinstance(jwt, dict):
+        token = jwt.get("token") or jwt.get("access_token")
+    if not token and isinstance(jwt, str):
+        token = jwt
+    refresh = data.get("refresh_token") or data.get("refreshToken")
+    if not refresh and isinstance(jwt, dict):
+        refresh = jwt.get("refresh_token") or jwt.get("refreshToken")
+    return token, refresh
+
+
 class CaleffiClient:
     """Minimal async client with token refresh on 401."""
 
