@@ -50,6 +50,7 @@ class CaleffiZoneTemperature(CaleffiZoneEntity, SensorEntity):
         self._attr_suggested_object_id = (
             f"caleffi_{slugify(str(zone.get('name', 'zona')))}_temperatura"
         )
+        self._attr_name = f"Temperatura {zone.get('name', 'zona')}"
 
     @property
     def native_value(self) -> float | None:

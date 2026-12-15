@@ -45,6 +45,7 @@ class CaleffiZoneProblem(CaleffiZoneEntity, BinarySensorEntity):
         self._attr_suggested_object_id = (
             f"caleffi_{slugify(str(zone.get('name', 'zona')))}_allarme"
         )
+        self._attr_name = f"Allarme {zone.get('name', 'zona')}"
 
     @property
     def is_on(self) -> bool:
@@ -54,7 +55,7 @@ class CaleffiZoneProblem(CaleffiZoneEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         zone = self.zone or {}
-        return {"alarms": zone.get("alarms", [])}
+        return {"alarms": zone.get("alarms", []), "zona": zone.get("name")}
 
 
 class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEntity):

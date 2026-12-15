@@ -35,7 +35,7 @@ async def async_setup_entry(
 class CaleffiClimate(CaleffiZoneEntity, ClimateEntity):
     """One radiator zone."""
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_min_temp = 5.0
     _attr_max_temp = 30.0
