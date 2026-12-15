@@ -62,6 +62,9 @@
       },
       "active_zones": {
         "name": "Zone accese"
+      },
+      "boiler_hours_today": {
+        "name": "Ore caldaia oggi"
       }
     },
     "select": {
