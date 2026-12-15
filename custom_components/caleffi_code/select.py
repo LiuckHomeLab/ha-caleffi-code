@@ -69,6 +69,9 @@ class CaleffiGatewayPreset(CoordinatorEntity[CaleffiCoordinator], SelectEntity):
                 for zone in self.coordinator.data["zones"].values()
                 if zone.get("code_sn") == self._code_sn
             }
+            # off e forced_off sono entrambi "spento": gateway su Off.
+            if values and values <= {"off", "forced_off"}:
+                return "off"
             return values.pop() if len(values) == 1 else None
         return QUICK_FUN_BY_VALUE.get(value)
 
