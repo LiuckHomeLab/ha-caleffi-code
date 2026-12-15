@@ -85,7 +85,7 @@ class CaleffiBoilerHoursToday(
     """Hours today with at least one zone on (boiler proxy).
 
     Accumulates between coordinator polls, resets at local midnight and
-    restores after restart. state_class total_increasing with last_reset
+    restores after restart. state_class total with last_reset
     gives long-term statistics for seasonal analysis.
     """
 
@@ -94,7 +94,7 @@ class CaleffiBoilerHoursToday(
     _attr_suggested_object_id = "caleffi_ore_caldaia_oggi"
     _attr_native_unit_of_measurement = "h"
     _attr_device_class = SensorDeviceClass.DURATION
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_state_class = SensorStateClass.TOTAL
     _attr_suggested_display_precision = 2
 
     def __init__(self, coordinator: CaleffiCoordinator) -> None:
