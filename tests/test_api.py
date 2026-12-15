@@ -126,10 +126,59 @@ def test_relogin_when_refresh_fails():
     assert client.login.await_count == 1
 
 
+
+
+def test_merge_zones_partial():
+    from caleffi_code.state import merge_zones
+
+    prev = {
+        "SN_1": {"name": "Sala", "quick_fun": "auto", "alarms": ["x"],
+                 "alarms_known": True},
+        "SN_2": {"name": "Bagno", "quick_fun": "off", "alarms": [],
+                 "alarms_known": True},
+    }
+    # Empty poll keeps everything, incomplete.
+    zones, complete = merge_zones(prev, {})
+    assert zones == prev and complete is False
+    # Zone dropped + quick/alarms missing: hold last known.
+    fresh = {"SN_1": {"name": "Sala", "quick_fun": None, "alarms": [],
+                      "alarms_known": False}}
+    zones, complete = merge_zones(prev, fresh)
+    assert complete is False
+    assert zones["SN_1"]["quick_fun"] == "auto"
+    assert zones["SN_1"]["alarms"] == ["x"]
+    assert zones["SN_2"]["quick_fun"] == "off"
+    # Complete poll replaces.
+    fresh = {
+        "SN_1": {"name": "Sala", "quick_fun": "off", "alarms": [],
+                 "alarms_known": True},
+        "SN_2": {"name": "Bagno", "quick_fun": "off", "alarms": [],
+                 "alarms_known": True},
+    }
+    zones, complete = merge_zones(prev, fresh)
+    assert complete is True
+    assert zones["SN_1"]["quick_fun"] == "off"
+
+
+def test_heating_debouncer():
+    from caleffi_code.state import HeatingDebouncer
+
+    d = HeatingDebouncer(hold_seconds=60)
+    assert d.observe(False, 0) is False  # first accepted
+    assert d.observe(True, 100) is False  # transient starts
+    assert d.observe(False, 110) is False  # 10s pulse killed
+    assert d.observe(True, 200) is False
+    assert d.observe(True, 259) is False
+    assert d.observe(True, 260) is True  # held 60s
+    assert d.observe(False, 300) is True
+    assert d.observe(False, 361) is False
+
 if __name__ == "__main__":
     test_temperature_scale()
     test_quick_fun_map()
     test_parse_zone()
     test_refresh_on_401()
     test_relogin_when_refresh_fails()
+    test_merge_zones_partial()
+    test_heating_debouncer()
     print("all tests passed")

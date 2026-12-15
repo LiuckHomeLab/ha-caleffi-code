@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import CaleffiAuthError, CaleffiClient, CaleffiError
 from .const import CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN, DOMAIN
+from .state import merge_zones
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,7 +47,15 @@ class CaleffiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 gateway["quick_fun_value"] = (
                     await self.client.async_get_gateway_quick(gateway["code_sn"])
                 )
-            return {"gateways": gateways, "zones": zones}
+            if not gateways:
+                raise UpdateFailed("Nessun gateway nella risposta Caleffi")
+            previous = (self.data or {}).get("zones")
+            zones, complete = merge_zones(previous, zones)
+            if not complete:
+                _LOGGER.debug(
+                    "Poll Caleffi parziale: mantengo ultimi valori noti"
+                )
+            return {"gateways": gateways, "zones": zones, "complete": complete}
         except CaleffiAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except CaleffiError as err:

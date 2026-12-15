@@ -85,6 +85,7 @@ def parse_zone(raw: dict[str, Any], code_sn: str) -> dict[str, Any]:
         "quick_fun": QUICK_FUN_BY_VALUE.get(quick_value),
         "summer": bool(raw.get("summer")),
         "alarms": alarms,
+        "alarms_known": "alarms" in raw or "warnings" in raw,
         "dev_count": raw.get("dev_count"),
         "raw": raw,
     }

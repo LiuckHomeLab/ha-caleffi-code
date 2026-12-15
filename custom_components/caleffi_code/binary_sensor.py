@@ -9,13 +9,15 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity, slugify
+from .state import HeatingDebouncer, active_zone_names
 
 
 async def async_setup_entry(
@@ -46,16 +48,23 @@ class CaleffiZoneProblem(CaleffiZoneEntity, BinarySensorEntity):
             f"caleffi_{slugify(str(zone.get('name', 'zona')))}_allarme"
         )
         self._attr_name = f"Allarme {zone.get('name', 'zona')}"
+        self._last_alarms = (zone.get("alarms") or []) if zone else []
 
     @property
     def is_on(self) -> bool:
         zone = self.zone
-        return bool(zone and zone.get("alarms"))
+        if zone is None or not zone.get("alarms_known", True):
+            return bool(getattr(self, "_last_alarms", []))
+        self._last_alarms = zone.get("alarms") or []
+        return bool(self._last_alarms)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         zone = self.zone or {}
-        return {"alarms": zone.get("alarms", []), "zona": zone.get("name")}
+        alarms = zone.get("alarms")
+        if alarms is None or not zone.get("alarms_known", True):
+            alarms = getattr(self, "_last_alarms", [])
+        return {"alarms": alarms, "zona": zone.get("name")}
 
 
 class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEntity):
@@ -68,25 +77,55 @@ class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEn
     _attr_device_class = BinarySensorDeviceClass.HEAT
     _attr_translation_key = "heating_active"
     _attr_suggested_object_id = "caleffi_riscaldamento_attivo"
+    _attr_name = "Riscaldamento attivo"
 
     def __init__(self, coordinator: CaleffiCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{DOMAIN}_heating_active"
+        self._debouncer = HeatingDebouncer(hold_seconds=60)
+        self._cancel_timer = None
+        self._last_active: list[str] = []
 
     def _active_zones(self) -> list[str]:
         if not self.coordinator.data:
-            return []
-        return [
-            str(zone.get("name"))
-            for zone in self.coordinator.data["zones"].values()
-            if zone.get("quick_fun") not in ("off", "forced_off", None)
-        ]
+            return list(self._last_active)
+        return active_zone_names(self.coordinator.data["zones"])
+
+    def _handle_coordinator_update(self) -> None:
+        import time
+
+        active = self._active_zones()
+        confirmed = self._debouncer.observe(bool(active), time.monotonic())
+        if confirmed:
+            self._last_active = active
+        if self._debouncer.pending and self._cancel_timer is None:
+            @callback
+            def _confirm(_now) -> None:
+                self._cancel_timer = None
+                self._handle_coordinator_update()
+
+            self._cancel_timer = async_call_later(
+                self.hass, 61, _confirm
+            )
+        super()._handle_coordinator_update()
+
+    async def async_will_remove_from_hass(self) -> None:
+        if self._cancel_timer is not None:
+            self._cancel_timer()
+            self._cancel_timer = None
+        await super().async_will_remove_from_hass()
 
     @property
     def is_on(self) -> bool:
-        return bool(self._active_zones())
+        if self._debouncer.confirmed is None:
+            import time
+
+            return self._debouncer.observe(
+                bool(self._active_zones()), time.monotonic()
+            )
+        return self._debouncer.confirmed
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        active = self._active_zones()
+        active = self._active_zones() if self.is_on else []
         return {"zone_accese": active, "conteggio": len(active)}
