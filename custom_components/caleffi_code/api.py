@@ -311,9 +311,17 @@ class CaleffiClient:
         self, code_sn: str, quick_fun_value: int
     ) -> Any:
         """Set the quick function on every zone of a gateway."""
+        # editPref dell'app: PUT code/{sn} con JGlobalQuickFunReq.
         return await self.request(
             "PUT",
-            f"code/{code_sn}/quickFun",
-            params={"force": "false"},
-            json={"quick_fun": quick_fun_value},
+            f"code/{code_sn}",
+            params={"force": "false", "skip_online_check": "false"},
+            json={
+                "global_quickFun": {
+                    "quick_fun": quick_fun_value,
+                    "temp_set": 0,
+                    "duration_sec": 0,
+                    "start_date": None,
+                }
+            },
         )
