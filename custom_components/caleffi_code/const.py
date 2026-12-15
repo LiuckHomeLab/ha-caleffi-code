@@ -28,4 +28,4 @@ QUICK_FUN_BY_NAME = {name: value for value, name in QUICK_FUN_BY_VALUE.items()}
 PRESET_MODES = ["auto", "eco", "holiday", "manual", "party", "cleaning"]
 OFF_PRESETS = {"off", "forced_off"}
 
-PLATFORMS = ["binary_sensor", "climate", "sensor"]
+PLATFORMS = ["binary_sensor", "climate", "select", "sensor"]

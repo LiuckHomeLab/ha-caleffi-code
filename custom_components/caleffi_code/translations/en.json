@@ -63,6 +63,18 @@
       "active_zones": {
         "name": "Active zones"
       }
+    },
+    "select": {
+      "gateway_preset": {
+        "name": "Gateway function (all zones)",
+        "state": {
+          "auto": "Auto",
+          "eco": "Eco",
+          "holiday": "Holiday",
+          "party": "Boost",
+          "off": "Off"
+        }
+      }
     }
   }
 }

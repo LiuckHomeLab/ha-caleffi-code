@@ -42,6 +42,10 @@ class CaleffiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             for gateway in gateways:
                 for zone in await self.client.async_get_zones(gateway["code_sn"]):
                     zones[f"{zone['code_sn']}_{zone['zone_id']}"] = zone
+            for gateway in gateways:
+                gateway["quick_fun_value"] = (
+                    await self.client.async_get_gateway_quick(gateway["code_sn"])
+                )
             return {"gateways": gateways, "zones": zones}
         except CaleffiAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err

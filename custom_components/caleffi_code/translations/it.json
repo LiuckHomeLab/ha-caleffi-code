@@ -63,6 +63,18 @@
       "active_zones": {
         "name": "Zone accese"
       }
+    },
+    "select": {
+      "gateway_preset": {
+        "name": "Funzione gateway (tutte le zone)",
+        "state": {
+          "auto": "Auto",
+          "eco": "Eco",
+          "holiday": "Holiday",
+          "party": "Boost",
+          "off": "Off"
+        }
+      }
     }
   }
 }

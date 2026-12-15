@@ -112,6 +112,17 @@ def extract_tokens(data):
     return token, refresh
 
 
+def parse_quick_value(data):
+    """Extract a quick_fun integer from varied payload shapes."""
+    if isinstance(data, (int, float)):
+        return int(data)
+    if isinstance(data, dict):
+        for key in ("quick_fun", "quick_function", "value"):
+            if key in data:
+                return parse_quick_value(data[key])
+    return None
+
+
 class CaleffiClient:
     """Minimal async client with token refresh on 401."""
 
@@ -285,4 +296,24 @@ class CaleffiClient:
             f"code/{code_sn}/zone/{zone_id}",
             params={"force": "false", "skip_online_check": "false"},
             json=body,
+        )
+
+
+    async def async_get_gateway_quick(self, code_sn: str) -> int | None:
+        """Gateway-wide quick function value, or None if unavailable."""
+        try:
+            data = await self.request("GET", f"code/{code_sn}/quickFun")
+        except CaleffiError:
+            return None
+        return parse_quick_value(data)
+
+    async def async_set_gateway_quick(
+        self, code_sn: str, quick_fun_value: int
+    ) -> Any:
+        """Set the quick function on every zone of a gateway."""
+        return await self.request(
+            "PUT",
+            f"code/{code_sn}/quickFun",
+            params={"force": "false"},
+            json={"quick_fun": quick_fun_value},
         )
