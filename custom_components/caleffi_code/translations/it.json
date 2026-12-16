@@ -41,7 +41,7 @@
       }
     },
     "climate": {
-      "_": {
+      "zone": {
         "state_attributes": {
           "preset_mode": {
             "state": {

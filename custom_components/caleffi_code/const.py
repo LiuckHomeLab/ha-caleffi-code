@@ -2,7 +2,7 @@
 
 DOMAIN = "caleffi_code"
 NAME = "Caleffi CODE"
-VERSION = "0.1.13"
+VERSION = "0.1.14"
 
 API_BASE_URL = "https://connect.caleffi.com/api/v4/"
 APP_VERSION = "1.5.1"
