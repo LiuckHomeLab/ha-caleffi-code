@@ -14,6 +14,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import decode_alarms
 from .const import DOMAIN
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity, slugify
@@ -64,7 +65,22 @@ class CaleffiZoneProblem(CaleffiZoneEntity, BinarySensorEntity):
         alarms = zone.get("alarms")
         if alarms is None or not zone.get("alarms_known", True):
             alarms = getattr(self, "_last_alarms", [])
-        return {"alarms": alarms, "zona": zone.get("name")}
+        descriptions = []
+        devices = (self.coordinator.data or {}).get("devices") or {}
+        for device in devices.values():
+            if (
+                device.get("code_sn") == zone.get("code_sn")
+                and str(device.get("zone_id")) == str(zone.get("zone_id"))
+            ):
+                for text in decode_alarms(
+                    device.get("alarms"), device.get("type_label")
+                ):
+                    descriptions.append(f"{device.get('name')}: {text}")
+        return {
+            "alarms": alarms,
+            "allarmi_descrizione": descriptions,
+            "zona": zone.get("name"),
+        }
 
 
 class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEntity):

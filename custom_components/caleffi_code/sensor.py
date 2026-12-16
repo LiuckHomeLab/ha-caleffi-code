@@ -16,6 +16,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .api import alarm_bitmask, decode_alarms
 from .const import DOMAIN
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity, slugify
@@ -227,7 +228,8 @@ class CaleffiDeviceBattery(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
             "duid": device.get("duid"),
             "rssi_gateway": device.get("rssi_gateway"),
             "rssi_sensor": device.get("rssi_sensor"),
-            "allarmi": device.get("alarms", []),
+            "allarmi": decode_alarms(device.get("alarms"), device.get("type_label")),
+            "allarmi_codice": f"0x{alarm_bitmask(device.get('alarms')):04X}",
             "firmware": device.get("firmware_version"),
             "hardware": device.get("hardware_version"),
         }

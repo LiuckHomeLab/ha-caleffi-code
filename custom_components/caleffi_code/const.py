@@ -2,7 +2,7 @@
 
 DOMAIN = "caleffi_code"
 NAME = "Caleffi CODE"
-VERSION = "0.1.12"
+VERSION = "0.1.13"
 
 API_BASE_URL = "https://connect.caleffi.com/api/v4/"
 APP_VERSION = "1.5.1"
@@ -45,4 +45,45 @@ DEVICE_TYPE_LABELS = {
     "thermostat": "termostato",
     "programmable_thermostat": "termostato",
     "code_programmable_thermostat": "termostato",
+}
+
+# Device type codes verified live 2026-12-16 (17 devices):
+# 1 = valve head (Termosifone*), 2 = sensor pro, 3 = sensor.
+DEVICE_TYPE_LABELS.update({"1": "valvola", "2": "sensore pro", "3": "sensore"})
+
+# Alarm bitmask descriptions from the official app strings
+# (values-it/strings.xml device_error_* in com.caleffi.code APK).
+# Bits not listed here stay as hex, never invented.
+ALARM_DESCRIPTIONS_VALVE = {
+    0x0001: "errore azzeramento",
+    0x0002: "batteria scarica",
+    0x0004: "batteria quasi scarica",
+    0x0008: "guasto sonda ambiente",
+    0x0010: "guasto sonda radiatore",
+    0x0020: "errore di memoria",
+    0x0040: "guasto radiofrequenza",
+    0x0080: "comunicazione con il gateway assente",
+    0x0100: "clip mancante",
+    0x8000: "comunicazione con il gateway assente",
+}
+ALARM_DESCRIPTIONS_SENSOR = {
+    0x0002: "batteria scarica",
+    0x0004: "batteria quasi scarica",
+    0x0008: "guasto sonda temperatura",
+    0x0020: "errore di memoria",
+    0x0040: "guasto radiofrequenza",
+    0x0080: "comunicazione con il gateway assente",
+    0x8000: "comunicazione con il gateway assente",
+}
+# Programmable thermostat (7200) bits b00-b08 from app strings.
+ALARM_DESCRIPTIONS_THERMOSTAT = {
+    0x0001: "guasto batteria",
+    0x0002: "manomissione",
+    0x0004: "guasto sonda ambiente",
+    0x0008: "guasto sonda radiatore",
+    0x0010: "errore di memoria interna",
+    0x0020: "errore di comunicazione radio",
+    0x0040: "errore data e ora",
+    0x0080: "errore scrittura storico",
+    0x0100: "errore calendario",
 }

@@ -14,7 +14,15 @@ from typing import Any
 
 import aiohttp
 
-from .const import API_BASE_URL, APP_VERSION, DEVICE_TYPE_LABELS, TOKEN_LIFESPAN_SEC
+from .const import (
+    ALARM_DESCRIPTIONS_SENSOR,
+    ALARM_DESCRIPTIONS_THERMOSTAT,
+    ALARM_DESCRIPTIONS_VALVE,
+    API_BASE_URL,
+    APP_VERSION,
+    DEVICE_TYPE_LABELS,
+    TOKEN_LIFESPAN_SEC,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,6 +97,45 @@ def parse_zone(raw: dict[str, Any], code_sn: str) -> dict[str, Any]:
         "dev_count": raw.get("dev_count"),
         "raw": raw,
     }
+
+
+def alarm_bitmask(value: Any) -> int:
+    """Normalize alarms payload (int bitmask, list, dict) to int."""
+    if isinstance(value, (list, tuple)):
+        result = 0
+        for item in value:
+            result |= alarm_bitmask(item)
+        return result
+    if isinstance(value, dict):
+        result = 0
+        for item in value.values():
+            result |= alarm_bitmask(item)
+        return result
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def decode_alarms(value: Any, type_label: str | None = None) -> list[str]:
+    """Italian alarm descriptions; unknown bits stay hex."""
+    mask = alarm_bitmask(value)
+    if type_label == "valvola":
+        table = ALARM_DESCRIPTIONS_VALVE
+    elif type_label == "termostato":
+        table = ALARM_DESCRIPTIONS_THERMOSTAT
+    elif type_label in ("sensore", "sensore pro"):
+        table = ALARM_DESCRIPTIONS_SENSOR
+    else:
+        # Shared bits agree between valve/sensor tables.
+        table = {**ALARM_DESCRIPTIONS_SENSOR, **ALARM_DESCRIPTIONS_VALVE}
+    descriptions = []
+    bit = 1
+    while bit <= mask:
+        if mask & bit:
+            descriptions.append(table.get(bit, f"allarme sconosciuto (0x{bit:04X})"))
+        bit <<= 1
+    return descriptions
 
 
 def parse_battery(value: Any) -> float | None:

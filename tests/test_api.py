@@ -35,6 +35,8 @@ _aiohttp.ClientSSLError = type("ClientSSLError", (_aiohttp.ClientError,), {})
 sys.modules.setdefault("aiohttp", _aiohttp)
 from caleffi_code.api import (  # noqa: E402
     CaleffiClient,
+    alarm_bitmask,
+    decode_alarms,
     encode_temperature,
     extract_devices,
     parse_battery,
@@ -246,6 +248,26 @@ def test_battery_naming():
         "caleffi_sala_sensore_batteria"
 
 
+def test_alarm_decoding_and_type_codes():
+    # Live type codes 2026-12-16: 1 valve, 2 sensor pro, 3 sensor.
+    for code, label in [(1, "valvola"), (2, "sensore pro"), (3, "sensore")]:
+        dev = parse_device({"name": "X", "type": code}, "SN", "1", "Sala")
+        assert dev["type_label"] == label
+    assert decode_alarms(0x8000, "valvola") == [
+        "comunicazione con il gateway assente"]
+    assert decode_alarms(0x0002 | 0x0100, "valvola") == [
+        "batteria scarica", "clip mancante"]
+    assert decode_alarms(0x0008, "sensore") == [
+        "guasto sonda temperatura"]
+    assert decode_alarms(0x0001, "termostato") == ["guasto batteria"]
+    # Unknown bit stays hex, never invented.
+    assert decode_alarms(0x0200, "valvola") == [
+        "allarme sconosciuto (0x0200)"]
+    assert decode_alarms(0) == [] and decode_alarms([]) == []
+    assert alarm_bitmask(32768) == 0x8000
+    assert alarm_bitmask([2, 4]) == 6
+
+
 if __name__ == "__main__":
     test_temperature_scale()
     test_quick_fun_map()
@@ -258,4 +280,5 @@ if __name__ == "__main__":
     test_extract_devices_shapes()
     test_merge_devices_partial()
     test_battery_naming()
+    test_alarm_decoding_and_type_codes()
     print("all tests passed")
