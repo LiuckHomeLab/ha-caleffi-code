@@ -65,6 +65,9 @@
       },
       "boiler_hours_today": {
         "name": "Boiler hours today"
+      },
+      "device_battery": {
+        "name": "Device battery"
       }
     },
     "select": {

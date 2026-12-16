@@ -13,7 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import CaleffiAuthError, CaleffiClient, CaleffiError
 from .const import CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN, DOMAIN
-from .state import merge_zones
+from .state import merge_devices, merge_zones
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,7 +55,32 @@ class CaleffiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _LOGGER.debug(
                     "Poll Caleffi parziale: mantengo ultimi valori noti"
                 )
-            return {"gateways": gateways, "zones": zones, "complete": complete}
+            # Battery telemetry per zone device. A failing device
+            # endpoint must not break zone data: hold last known.
+            devices: dict[str, dict[str, Any]] = {}
+            for zone in zones.values():
+                try:
+                    found = await self.client.async_get_devices(
+                        zone["code_sn"], zone["zone_id"], zone.get("name", "")
+                    )
+                except CaleffiError as err:
+                    _LOGGER.debug(
+                        "Dispositivi zona %s non letti: %s",
+                        zone.get("name"),
+                        err,
+                    )
+                    continue
+                for device in found:
+                    devices[device["key"]] = device
+            devices = merge_devices(
+                (self.data or {}).get("devices"), devices
+            )
+            return {
+                "gateways": gateways,
+                "zones": zones,
+                "devices": devices,
+                "complete": complete,
+            }
         except CaleffiAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except CaleffiError as err:

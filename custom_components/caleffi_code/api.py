@@ -14,7 +14,7 @@ from typing import Any
 
 import aiohttp
 
-from .const import API_BASE_URL, APP_VERSION, TOKEN_LIFESPAN_SEC
+from .const import API_BASE_URL, APP_VERSION, DEVICE_TYPE_LABELS, TOKEN_LIFESPAN_SEC
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,6 +89,100 @@ def parse_zone(raw: dict[str, Any], code_sn: str) -> dict[str, Any]:
         "dev_count": raw.get("dev_count"),
         "raw": raw,
     }
+
+
+def parse_battery(value: Any) -> float | None:
+    """Battery percentage 0-100; null/invalid stays None (unknown)."""
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, min(100.0, number))
+
+
+def device_type_label(raw: dict[str, Any]) -> str | None:
+    """Best-effort Italian label for a device type; None if unknown."""
+    raw_type = raw.get("type")
+    if raw_type is not None:
+        key = str(raw_type).strip().lower().replace("-", "_").replace(" ", "_")
+        if key in DEVICE_TYPE_LABELS:
+            return DEVICE_TYPE_LABELS[key]
+        if "pro" in key and ("sensor" in key or "probe" in key):
+            return "sensore pro"
+        if "valf" in key or "valve" in key or "head" in key:
+            return "valvola"
+        if "thermostat" in key:
+            return "termostato"
+        if "sensor" in key or "probe" in key:
+            return "sensore"
+    # The app model carries one code_* field per device family.
+    for field in (
+        "code_valf",
+        "code_temperature_probe",
+        "code_programmable_thermostat",
+    ):
+        if raw.get(field) is not None:
+            return DEVICE_TYPE_LABELS[field]
+    return None
+
+
+def parse_device(
+    raw: dict[str, Any], code_sn: str, zone_id: str, zone_name: str
+) -> dict[str, Any]:
+    """Normalize one device from GET code/{sn}/zone/{id}/device/."""
+    alarms = raw.get("alarms") or raw.get("warnings") or []
+    if isinstance(alarms, dict):
+        alarms = list(alarms.values())
+    label = device_type_label(raw)
+    name = raw.get("name") or label or "dispositivo"
+    duid = raw.get("duid")
+    serial = raw.get("serial")
+    key = str(duid or serial or f"{name}_{raw.get('type', '')}")
+    return {
+        "key": f"{code_sn}_{zone_id}_{key}",
+        "code_sn": code_sn,
+        "zone_id": str(zone_id),
+        "zone_name": zone_name,
+        "name": str(name),
+        "type": raw.get("type"),
+        "type_label": label,
+        "serial": serial,
+        "duid": duid,
+        "battery": parse_battery(raw.get("battery")),
+        "temp_room": parse_temperature(raw.get("temp_room")),
+        "alarms": alarms,
+        "alarms_known": "alarms" in raw or "warnings" in raw,
+        "rssi_gateway": raw.get("rssi_gateway"),
+        "rssi_sensor": raw.get("rssi_sensor"),
+        "firmware_version": raw.get("firmware_version"),
+        "hardware_version": raw.get("hardware_version"),
+        "raw": raw,
+    }
+
+
+def extract_devices(data: Any) -> list[dict[str, Any]]:
+    """Flatten the device list payload (list/dict/children variants)."""
+    if isinstance(data, dict):
+        items = (
+            data.get("devices")
+            or data.get("items")
+            or data.get("data")
+            or data.get("children")
+            or []
+        )
+    else:
+        items = data or []
+    flat: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        flat.append(item)
+        children = item.get("children")
+        if isinstance(children, list):
+            flat.extend(c for c in children if isinstance(c, dict))
+    return flat
 
 
 def extract_tokens(data):
@@ -278,6 +372,20 @@ class CaleffiClient:
         else:
             items = data or []
         return [parse_zone(z, code_sn) for z in items if isinstance(z, dict)]
+
+    async def async_get_devices(
+        self, code_sn: str, zone_id: str, zone_name: str = ""
+    ) -> list[dict[str, Any]]:
+        """Devices (valve heads, sensors) of one zone, with telemetry."""
+        data = await self.request(
+            "GET",
+            f"code/{code_sn}/zone/{zone_id}/device/",
+            params={"children": "1", "tlm": "true"},
+        )
+        return [
+            parse_device(item, code_sn, zone_id, zone_name)
+            for item in extract_devices(data)
+        ]
 
     async def async_set_zone(
         self,

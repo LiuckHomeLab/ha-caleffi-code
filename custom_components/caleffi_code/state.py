@@ -1,4 +1,4 @@
-"""Pure state helpers: partial-poll merge and heating debounce."""
+"""Pure state helpers: partial-poll merge, heating debounce, devices."""
 
 from __future__ import annotations
 
@@ -90,3 +90,62 @@ class HeatingDebouncer:
     @property
     def pending(self) -> bool:
         return self._candidate is not None
+
+
+import re
+import unicodedata
+
+
+def slugify(text: str) -> str:
+    normalized = unicodedata.normalize("NFKD", str(text))
+    ascii_text = normalized.encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "_", ascii_text).strip("_") or "dispositivo"
+
+
+def battery_sensor_name(zone_name: str, device_name: str) -> str:
+    """'Batteria <zona> <dispositivo>', without repeating the zone."""
+    zone = str(zone_name or "").strip()
+    device = str(device_name or "").strip() or "dispositivo"
+    if zone and slugify(zone) in slugify(device):
+        return f"Batteria {device}"
+    return f"Batteria {zone} {device}".replace("  ", " ").strip()
+
+
+def battery_object_id(zone_name: str, device_name: str) -> str:
+    zone_slug = slugify(zone_name or "zona")
+    device_slug = slugify(device_name or "dispositivo")
+    if device_slug == zone_slug or device_slug.startswith(zone_slug + "_"):
+        return f"caleffi_{device_slug}_batteria"
+    return f"caleffi_{zone_slug}_{device_slug}_batteria"
+
+
+def merge_devices(
+    previous: dict[str, dict[str, Any]] | None,
+    fresh: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """Merge device telemetry over last known, holding partial data.
+
+    A device missing from a poll, a null battery, or missing alarms
+    keep the last known values instead of flipping to unknown /
+    clearing alarms (same principle as merge_zones).
+    """
+    previous = previous or {}
+    if not fresh:
+        return dict(previous)
+    merged: dict[str, dict[str, Any]] = {}
+    for key, device in fresh.items():
+        old = previous.get(key)
+        if old is None:
+            merged[key] = device
+            continue
+        device = dict(device)
+        if device.get("battery") is None and old.get("battery") is not None:
+            device["battery"] = old["battery"]
+        if not device.get("alarms_known", True):
+            device["alarms"] = old.get("alarms", [])
+            device["alarms_known"] = old.get("alarms_known", True)
+        merged[key] = device
+    for key, device in previous.items():
+        if key not in merged:
+            merged[key] = device
+    return merged

@@ -36,6 +36,9 @@ sys.modules.setdefault("aiohttp", _aiohttp)
 from caleffi_code.api import (  # noqa: E402
     CaleffiClient,
     encode_temperature,
+    extract_devices,
+    parse_battery,
+    parse_device,
     parse_temperature,
     parse_zone,
 )
@@ -173,6 +176,76 @@ def test_heating_debouncer():
     assert d.observe(False, 300) is True
     assert d.observe(False, 361) is False
 
+
+def test_parse_device_battery():
+    dev = parse_device(
+        {"name": "Testina 1", "type": "valve", "serial": "S1",
+         "duid": "D1", "battery": 42.5, "alarms": ["low"],
+         "rssi_gateway": -70, "firmware_version": "1.2"},
+        "SN1", "3", "Bagno P.Terra",
+    )
+    assert dev["key"] == "SN1_3_D1"
+    assert dev["battery"] == 42.5
+    assert dev["type_label"] == "valvola"
+    assert dev["zone_name"] == "Bagno P.Terra"
+    # Null battery stays unknown, device still parsed.
+    dev2 = parse_device(
+        {"name": "Sensore", "code_temperature_probe": "x",
+         "battery": None},
+        "SN1", "3", "Bagno",
+    )
+    assert dev2["battery"] is None
+    assert dev2["type_label"] == "sensore"
+    # Unknown numeric type keeps raw code, no label invented.
+    dev3 = parse_device({"name": "X", "type": 7, "battery": 130},
+                        "SN1", "1", "Sala")
+    assert dev3["type"] == 7 and dev3["type_label"] is None
+    assert dev3["battery"] == 100.0  # clamped
+    assert parse_battery("x") is None
+    assert parse_battery(-5) == 0.0
+
+
+def test_extract_devices_shapes():
+    assert len(extract_devices([{"name": "a"}])) == 1
+    assert len(extract_devices({"devices": [{"name": "a"}]})) == 1
+    nested = [{"name": "gw", "children": [{"name": "v1"}, {"name": "v2"}]}]
+    assert [d["name"] for d in extract_devices(nested)] == ["gw", "v1", "v2"]
+    assert extract_devices(None) == []
+
+
+def test_merge_devices_partial():
+    from caleffi_code.state import merge_devices
+
+    prev = {"k1": {"battery": 30.0, "alarms": ["low"],
+                   "alarms_known": True},
+            "k2": {"battery": 80.0, "alarms": [], "alarms_known": True}}
+    # Empty poll (endpoint failed) holds everything.
+    assert merge_devices(prev, {}) == prev
+    # Null battery + missing alarms + dropped device: hold last known.
+    fresh = {"k1": {"battery": None, "alarms": [], "alarms_known": False}}
+    merged = merge_devices(prev, fresh)
+    assert merged["k1"]["battery"] == 30.0
+    assert merged["k1"]["alarms"] == ["low"]
+    assert merged["k2"]["battery"] == 80.0
+    # Real new value wins.
+    fresh = {"k1": {"battery": 25.0, "alarms": [], "alarms_known": True}}
+    assert merge_devices(prev, fresh)["k1"]["battery"] == 25.0
+
+
+def test_battery_naming():
+    from caleffi_code.state import battery_object_id, battery_sensor_name
+
+    assert battery_sensor_name("Bagno P.Terra", "Testina 1") == \
+        "Batteria Bagno P.Terra Testina 1"
+    assert battery_object_id("Bagno P.Terra", "Testina 1") == \
+        "caleffi_bagno_p_terra_testina_1_batteria"
+    # Zone already in device name: no duplication.
+    assert battery_sensor_name("Sala", "Sala sensore") == \
+        "Batteria Sala sensore"
+    assert battery_object_id("Sala", "Sala sensore") == \
+        "caleffi_sala_sensore_batteria"
+
+
 if __name__ == "__main__":
     test_temperature_scale()
     test_quick_fun_map()
@@ -181,4 +254,8 @@ if __name__ == "__main__":
     test_relogin_when_refresh_fails()
     test_merge_zones_partial()
     test_heating_debouncer()
+    test_parse_device_battery()
+    test_extract_devices_shapes()
+    test_merge_devices_partial()
+    test_battery_naming()
     print("all tests passed")

@@ -15,6 +15,9 @@ come preset.
   preset Auto, Eco, Vacanza, Manuale, Boost (Party), Pulizia
 - Impostazione setpoint (passa in Manuale, come dall'app) e preset
 - Binary sensor "Allarme zona" quando la zona riporta allarmi/warning
+- Sensore batteria per ogni dispositivo di zona (testina valvola,
+  sensore, sensore pro): percentuale, tipo, seriale, RSSI e allarmi
+  negli attributi; batteria non riportata dal cloud = sconosciuta
 - Polling configurabile (default 5 minuti), refresh token automatico
 
 ## Installazione

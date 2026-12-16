@@ -1,4 +1,4 @@
-"""Sensor platform: zone room temperature."""
+"""Sensor platform: zone temperature and device batteries."""
 
 from __future__ import annotations
 
@@ -8,8 +8,9 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -18,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity, slugify
+from .state import battery_object_id, battery_sensor_name
 
 
 async def async_setup_entry(
@@ -33,6 +35,26 @@ async def async_setup_entry(
     entities.append(CaleffiActiveZones(coordinator))
     entities.append(CaleffiBoilerHoursToday(coordinator))
     async_add_entities(entities)
+
+    # Battery sensor per zone device (valve head, sensor, ...).
+    # Devices can appear after the first poll (device endpoint
+    # failing once must not lose them forever), so add dynamically.
+    known: set[str] = set()
+
+    @callback
+    def _add_battery_sensors() -> None:
+        devices = (coordinator.data or {}).get("devices") or {}
+        new = [
+            CaleffiDeviceBattery(coordinator, key)
+            for key in devices
+            if key not in known
+        ]
+        known.update(key for key in devices if key not in known)
+        if new:
+            async_add_entities(new)
+
+    _add_battery_sensors()
+    entry.async_on_unload(coordinator.async_add_listener(_add_battery_sensors))
 
 
 class CaleffiZoneTemperature(CaleffiZoneEntity, SensorEntity):
@@ -142,3 +164,70 @@ class CaleffiBoilerHoursToday(
     @property
     def native_value(self) -> float:
         return round(self._seconds / 3600, 3)
+
+
+class CaleffiDeviceBattery(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
+    """Battery level of one zone device (valve head or sensor).
+
+    Created for every device the cloud lists, even when battery is
+    null: the sensor then reads unknown instead of not existing,
+    so a device that starts reporting later is already tracked.
+    """
+
+    _attr_device_class = SensorDeviceClass.BATTERY
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_translation_key = "device_battery"
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: CaleffiCoordinator, device_key: str) -> None:
+        super().__init__(coordinator)
+        self._device_key = device_key
+        device = self.device or {}
+        self._attr_unique_id = f"{DOMAIN}_{device_key}_battery"
+        self._attr_suggested_object_id = battery_object_id(
+            str(device.get("zone_name", "zona")), str(device.get("name", ""))
+        )
+        self._attr_name = battery_sensor_name(
+            str(device.get("zone_name", "")), str(device.get("name", ""))
+        )
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, str(device.get("code_sn", "")))},
+            name=f"Caleffi CODE gateway {device.get('code_sn', '')}",
+            manufacturer="Caleffi",
+            model="CODE Gateway",
+        )
+
+    @property
+    def device(self) -> dict | None:
+        if not self.coordinator.data:
+            return None
+        return (self.coordinator.data.get("devices") or {}).get(
+            self._device_key
+        )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.device is not None
+
+    @property
+    def native_value(self) -> float | None:
+        device = self.device
+        return device.get("battery") if device else None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        device = self.device or {}
+        return {
+            "zona": device.get("zone_name"),
+            "dispositivo": device.get("name"),
+            "tipo": device.get("type_label"),
+            "tipo_codice": device.get("type"),
+            "seriale": device.get("serial"),
+            "duid": device.get("duid"),
+            "rssi_gateway": device.get("rssi_gateway"),
+            "rssi_sensor": device.get("rssi_sensor"),
+            "allarmi": device.get("alarms", []),
+            "firmware": device.get("firmware_version"),
+            "hardware": device.get("hardware_version"),
+        }
