@@ -26,7 +26,10 @@
       "init": {
         "title": "Caleffi CODE",
         "data": {
-          "scan_interval_min": "Intervallo aggiornamento (minuti)"
+          "scan_interval_min": "Intervallo aggiornamento (minuti)",
+          "battery_threshold": "Soglia batteria scarica",
+          "rssi_threshold": "Soglia segnale debole (RSSI)",
+          "notify_service": "Servizio notifica (facoltativo, es. notify.famiglia)"
         }
       }
     }
@@ -38,6 +41,12 @@
       },
       "heating_active": {
         "name": "Riscaldamento attivo"
+      },
+      "low_battery": {
+        "name": "Batterie Caleffi scariche"
+      },
+      "weak_signal": {
+        "name": "Segnale Caleffi debole"
       }
     },
     "climate": {

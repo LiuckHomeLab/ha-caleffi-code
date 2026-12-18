@@ -2,7 +2,7 @@
 
 DOMAIN = "caleffi_code"
 NAME = "Caleffi CODE"
-VERSION = "0.1.14"
+VERSION = "0.1.15"
 
 API_BASE_URL = "https://connect.caleffi.com/api/v4/"
 APP_VERSION = "1.5.1"
@@ -10,6 +10,15 @@ TOKEN_LIFESPAN_SEC = 3600
 
 CONF_SCAN_INTERVAL_MIN = "scan_interval_min"
 DEFAULT_SCAN_INTERVAL_MIN = 5
+CONF_BATTERY_THRESHOLD = "battery_threshold"
+DEFAULT_BATTERY_THRESHOLD = 30
+CONF_RSSI_THRESHOLD = "rssi_threshold"
+DEFAULT_RSSI_THRESHOLD = 70
+CONF_NOTIFY_SERVICE = "notify_service"
+DEFAULT_NOTIFY_SERVICE = ""
+# A device already in alert clears only above threshold + hysteresis,
+# so values hovering around the threshold do not re-notify every poll.
+ALERT_HYSTERESIS = 5
 
 # Quick function values from the official app (it.wical.model.QuickFun):
 # AUTO=0 ECO=1 HOLIDAY=2 MANUAL=3 OFF=4 PARTY=5 CLEANING=6 FORCED_OFF=7

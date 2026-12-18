@@ -141,6 +141,9 @@ def merge_devices(
         device = dict(device)
         if device.get("battery") is None and old.get("battery") is not None:
             device["battery"] = old["battery"]
+        for field in ("rssi_gateway", "rssi_sensor"):
+            if device.get(field) is None and old.get(field) is not None:
+                device[field] = old[field]
         if not device.get("alarms_known", True):
             device["alarms"] = old.get("alarms", [])
             device["alarms_known"] = old.get("alarms_known", True)
@@ -149,3 +152,97 @@ def merge_devices(
         if key not in merged:
             merged[key] = device
     return merged
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def device_rssi(device: dict[str, Any]) -> float | None:
+    """Weakest known RSSI on the Caleffi positive scale.
+
+    Live values are positive (roughly 58 weak to 110 strong). Null,
+    invalid and negative values are ignored instead of inventing a
+    scale conversion that could produce false alerts.
+    """
+    values = [
+        value
+        for value in (
+            _number(device.get("rssi_gateway")),
+            _number(device.get("rssi_sensor")),
+        )
+        if value is not None and value >= 0
+    ]
+    return min(values) if values else None
+
+
+def _alert_entry(key: str, device: dict[str, Any], value: float) -> dict[str, Any]:
+    zone = str(device.get("zone_name") or "").strip()
+    name = str(device.get("name") or "dispositivo").strip()
+    label = name if not zone or slugify(zone) in slugify(name) else f"{zone} {name}"
+    return {
+        "key": key,
+        "dispositivo": label,
+        "zona": zone or None,
+        "tipo": device.get("type_label"),
+        "valore": value,
+    }
+
+
+class DeviceAlertTracker:
+    """Aggregated low-battery / weak-RSSI alerts with hysteresis.
+
+    The first observation is a baseline: devices already in alert are
+    reported in the current lists but not as "new", so a restart does
+    not re-notify known problems. Afterwards only devices entering
+    alert are new; clearing requires threshold + hysteresis.
+    """
+
+    def __init__(self, hysteresis: float = 5) -> None:
+        self.hysteresis = float(hysteresis)
+        self._battery_keys: set[str] | None = None
+        self._rssi_keys: set[str] | None = None
+
+    def observe(
+        self,
+        devices: dict[str, dict[str, Any]],
+        battery_threshold: float,
+        rssi_threshold: float,
+    ) -> dict[str, Any]:
+        battery_now: dict[str, dict[str, Any]] = {}
+        rssi_now: dict[str, dict[str, Any]] = {}
+        for key, device in (devices or {}).items():
+            battery = _number(device.get("battery"))
+            was_battery = self._battery_keys is not None and key in self._battery_keys
+            battery_limit = battery_threshold + (self.hysteresis if was_battery else 0)
+            if battery is not None and battery <= battery_limit:
+                battery_now[key] = _alert_entry(key, device, battery)
+            rssi = device_rssi(device)
+            was_rssi = self._rssi_keys is not None and key in self._rssi_keys
+            rssi_limit = rssi_threshold + (self.hysteresis if was_rssi else 0)
+            if rssi is not None and rssi <= rssi_limit:
+                rssi_now[key] = _alert_entry(key, device, rssi)
+        baseline = self._battery_keys is None
+        new_battery = [] if baseline else [
+            entry for key, entry in battery_now.items()
+            if key not in (self._battery_keys or set())
+        ]
+        new_rssi = [] if baseline else [
+            entry for key, entry in rssi_now.items()
+            if key not in (self._rssi_keys or set())
+        ]
+        self._battery_keys = set(battery_now)
+        self._rssi_keys = set(rssi_now)
+        sort = lambda entries: sorted(entries, key=lambda e: (e["valore"], e["dispositivo"]))
+        return {
+            "battery": sort(list(battery_now.values())),
+            "rssi": sort(list(rssi_now.values())),
+            "new_battery": sort(new_battery),
+            "new_rssi": sort(new_rssi),
+            "baseline": baseline,
+            "battery_threshold": battery_threshold,
+            "rssi_threshold": rssi_threshold,
+        }

@@ -19,6 +19,11 @@ come preset.
   sensore, sensore pro): percentuale, tipo, seriale, RSSI e allarmi
   negli attributi; batteria non riportata dal cloud = sconosciuta
 - Polling configurabile (default 5 minuti), refresh token automatico
+- Avvisi aggregati batteria scarica / segnale debole: binary sensor
+  `binary_sensor.caleffi_batterie_scariche` e
+  `binary_sensor.caleffi_segnale_debole` con elenco dispositivi;
+  soglie configurabili (default batteria 30%, RSSI 70) e notifica
+  facoltativa solo quando un dispositivo entra in allarme
 
 ## Installazione
 
@@ -39,7 +44,10 @@ Copia `custom_components/caleffi_code/` nella cartella
 
 Email e password sono quelle dell'**app** Caleffi CODE (la dashboard web
 `cloud.caleffi.com/caleffi-code` è un sistema diverso e non le accetta).
-Nelle opzioni puoi cambiare l'intervallo di aggiornamento.
+Nelle opzioni puoi cambiare l'intervallo di aggiornamento, le soglie di
+avviso batteria/RSSI e il servizio notifica facoltativo
+(es. `notify.famiglia`; vuoto = solo binary sensor, nessuna notifica).
+Al riavvio gli allarmi già presenti non vengono rinotificati.
 
 ## Limiti noti
 

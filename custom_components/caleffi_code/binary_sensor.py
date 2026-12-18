@@ -32,6 +32,8 @@ async def async_setup_entry(
         for key in coordinator.data["zones"]
     ]
     entities.append(CaleffiHeatingActive(coordinator))
+    entities.append(CaleffiLowBattery(coordinator))
+    entities.append(CaleffiWeakSignal(coordinator))
     async_add_entities(entities)
 
 
@@ -145,3 +147,67 @@ class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEn
     def extra_state_attributes(self) -> dict[str, Any]:
         active = self._active_zones() if self.is_on else []
         return {"zone_accese": active, "conteggio": len(active)}
+
+
+class _CaleffiDeviceAlert(CoordinatorEntity[CaleffiCoordinator], BinarySensorEntity):
+    """Aggregated device alert (low battery or weak RSSI)."""
+
+    _alert_key = ""
+    _unit = ""
+
+    @property
+    def _alerts(self) -> dict[str, Any]:
+        return ((self.coordinator.data or {}).get("alerts") or {})
+
+    @property
+    def _entries(self) -> list[dict[str, Any]]:
+        return list(self._alerts.get(self._alert_key) or [])
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._entries)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        entries = self._entries
+        threshold = self._alerts.get(f"{self._alert_key}_threshold")
+        return {
+            "conteggio": len(entries),
+            "soglia": threshold,
+            "minimo": min((e["valore"] for e in entries), default=None),
+            "dispositivi": [
+                f"{e['dispositivo']}: {e['valore']:.0f}{self._unit}"
+                for e in entries
+            ],
+        }
+
+
+class CaleffiLowBattery(_CaleffiDeviceAlert):
+    """On when at least one device battery is at/below threshold."""
+
+    _attr_device_class = BinarySensorDeviceClass.BATTERY
+    _attr_translation_key = "low_battery"
+    _attr_suggested_object_id = "caleffi_batterie_scariche"
+    _attr_name = "Batterie Caleffi scariche"
+    _alert_key = "battery"
+    _unit = "%"
+
+    def __init__(self, coordinator: CaleffiCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_low_battery"
+
+
+class CaleffiWeakSignal(_CaleffiDeviceAlert):
+    """On when at least one device RSSI is at/below threshold."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_translation_key = "weak_signal"
+    _attr_suggested_object_id = "caleffi_segnale_debole"
+    _attr_name = "Segnale Caleffi debole"
+    _attr_icon = "mdi:wifi-alert"
+    _alert_key = "rssi"
+    _unit = ""
+
+    def __init__(self, coordinator: CaleffiCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_weak_signal"

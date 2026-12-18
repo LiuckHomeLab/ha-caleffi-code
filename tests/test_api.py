@@ -232,6 +232,13 @@ def test_merge_devices_partial():
     # Real new value wins.
     fresh = {"k1": {"battery": 25.0, "alarms": [], "alarms_known": True}}
     assert merge_devices(prev, fresh)["k1"]["battery"] == 25.0
+    # Missing RSSI in a partial poll holds last known values.
+    prev = {"k1": {"battery": 90.0, "rssi_gateway": 65, "rssi_sensor": 80}}
+    fresh = {"k1": {"battery": 89.0, "rssi_gateway": None,
+                    "rssi_sensor": None}}
+    merged = merge_devices(prev, fresh)
+    assert merged["k1"]["rssi_gateway"] == 65
+    assert merged["k1"]["rssi_sensor"] == 80
 
 
 def test_battery_naming():
@@ -268,6 +275,53 @@ def test_alarm_decoding_and_type_codes():
     assert alarm_bitmask([2, 4]) == 6
 
 
+def test_device_alert_tracker():
+    from caleffi_code.state import DeviceAlertTracker, device_rssi
+
+    def dev(battery, rssi_gw=None, rssi_sensor=None, zone="Bagno", name="Testina"):
+        return {"battery": battery, "rssi_gateway": rssi_gw,
+                "rssi_sensor": rssi_sensor, "zone_name": zone,
+                "name": name, "type_label": "valvola"}
+
+    # Weakest positive RSSI wins; null/invalid/negative ignored.
+    assert device_rssi(dev(90, 80, 65)) == 65
+    assert device_rssi(dev(90, None, "x")) is None
+    assert device_rssi(dev(90, -70, None)) is None
+
+    tracker = DeviceAlertTracker(hysteresis=5)
+    # Baseline: already-low devices listed, never "new" (restart).
+    alerts = tracker.observe(
+        {"a": dev(25, 60), "b": dev(90, 100, name="Sensore")}, 30, 70
+    )
+    assert alerts["baseline"] is True
+    assert [e["key"] for e in alerts["battery"]] == ["a"]
+    assert [e["key"] for e in alerts["rssi"]] == ["a"]
+    assert alerts["new_battery"] == [] and alerts["new_rssi"] == []
+    assert alerts["battery"][0]["dispositivo"] == "Bagno Testina"
+    # Same state again: no repeat notification.
+    alerts = tracker.observe(
+        {"a": dev(24, 59), "b": dev(90, 100, name="Sensore")}, 30, 70
+    )
+    assert alerts["new_battery"] == [] and alerts["new_rssi"] == []
+    # Hysteresis: 33% / RSSI 73 still in alert, not cleared, not new.
+    alerts = tracker.observe(
+        {"a": dev(33, 73), "b": dev(90, 100, name="Sensore")}, 30, 70
+    )
+    assert [e["key"] for e in alerts["battery"]] == ["a"]
+    assert [e["key"] for e in alerts["rssi"]] == ["a"]
+    assert alerts["new_battery"] == [] and alerts["new_rssi"] == []
+    # Clears above threshold + hysteresis; another device enters.
+    alerts = tracker.observe(
+        {"a": dev(40, 90), "b": dev(20, 65, name="Sensore")}, 30, 70
+    )
+    assert [e["key"] for e in alerts["battery"]] == ["b"]
+    assert [e["key"] for e in alerts["new_battery"]] == ["b"]
+    assert [e["key"] for e in alerts["new_rssi"]] == ["b"]
+    # Unknown battery/RSSI never alerts.
+    alerts = tracker.observe({"c": dev(None, None)}, 30, 70)
+    assert alerts["battery"] == [] and alerts["rssi"] == []
+
+
 if __name__ == "__main__":
     test_temperature_scale()
     test_quick_fun_map()
@@ -281,4 +335,5 @@ if __name__ == "__main__":
     test_merge_devices_partial()
     test_battery_naming()
     test_alarm_decoding_and_type_codes()
+    test_device_alert_tracker()
     print("all tests passed")

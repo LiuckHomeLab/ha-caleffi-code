@@ -26,7 +26,10 @@
       "init": {
         "title": "Caleffi CODE",
         "data": {
-          "scan_interval_min": "Update interval (minutes)"
+          "scan_interval_min": "Polling interval (minutes)",
+          "battery_threshold": "Low battery threshold",
+          "rssi_threshold": "Weak signal threshold (RSSI)",
+          "notify_service": "Notification service (optional, e.g. notify.family)"
         }
       }
     }
@@ -38,6 +41,12 @@
       },
       "heating_active": {
         "name": "Heating active"
+      },
+      "low_battery": {
+        "name": "Low Caleffi batteries"
+      },
+      "weak_signal": {
+        "name": "Weak Caleffi signal"
       }
     },
     "climate": {
