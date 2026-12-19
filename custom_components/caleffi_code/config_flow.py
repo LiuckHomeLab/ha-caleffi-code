@@ -148,15 +148,18 @@ OPTIONAL_TEXT_OPTIONS = (
 
 
 def _number(minimum, maximum, step=1, unit=None):
-    return selector.NumberSelector(
-        selector.NumberSelectorConfig(
-            min=minimum,
-            max=maximum,
-            step=step,
-            mode=selector.NumberSelectorMode.BOX,
-            unit_of_measurement=unit,
-        )
+    config = selector.NumberSelectorConfig(
+        min=minimum,
+        max=maximum,
+        step=step,
+        mode=selector.NumberSelectorMode.BOX,
     )
+    if unit is not None:
+        # unit_of_measurement=None fails HA's selector config schema
+        # (expects a string) and the whole options flow returns
+        # 400 Bad Request; omit the key when there is no unit.
+        config["unit_of_measurement"] = unit
+    return selector.NumberSelector(config)
 
 
 class CaleffiOptionsFlow(OptionsFlow):

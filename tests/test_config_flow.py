@@ -28,3 +28,16 @@ def test_entity_options_have_no_empty_default():
 def test_opt_entity_uses_suggested_value_only_when_set():
     assert 'description={"suggested_value": current}' in SOURCE
     assert "if current:" in SOURCE
+
+
+def test_number_without_unit_omits_unit_of_measurement():
+    # Regression (v0.2.0/v0.2.1): the RSSI threshold field called
+    # _number(0, 150) without a unit, which passed
+    # unit_of_measurement=None into NumberSelectorConfig. HA's
+    # selector config schema expects a string there, so building
+    # the options schema raised vol.Invalid and the options flow
+    # failed to load with 400 Bad Request. The key must be omitted
+    # when there is no unit.
+    assert "unit_of_measurement=unit" not in SOURCE
+    assert 'config["unit_of_measurement"] = unit' in SOURCE
+    assert "if unit is not None:" in SOURCE

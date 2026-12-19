@@ -1,0 +1,23 @@
+[
+  "tests/test_api.py::test_alarm_decoding_and_type_codes",
+  "tests/test_api.py::test_battery_naming",
+  "tests/test_api.py::test_device_alert_tracker",
+  "tests/test_api.py::test_extract_devices_shapes",
+  "tests/test_api.py::test_heating_debouncer",
+  "tests/test_api.py::test_merge_devices_partial",
+  "tests/test_api.py::test_merge_zones_partial",
+  "tests/test_api.py::test_parse_device_battery",
+  "tests/test_api.py::test_parse_zone",
+  "tests/test_api.py::test_quick_fun_map",
+  "tests/test_api.py::test_refresh_on_401",
+  "tests/test_api.py::test_relogin_when_refresh_fails",
+  "tests/test_api.py::test_temperature_scale",
+  "tests/test_config_flow.py::test_entity_options_have_no_empty_default",
+  "tests/test_config_flow.py::test_number_without_unit_omits_unit_of_measurement",
+  "tests/test_config_flow.py::test_opt_entity_uses_suggested_value_only_when_set",
+  "tests/test_logic.py::test_preheat_away_frost",
+  "tests/test_logic.py::test_record_sample_dedupe_and_prune",
+  "tests/test_logic.py::test_trend_forecast_and_gates",
+  "tests/test_logic.py::test_window_detector",
+  "tests/test_logic.py::test_zone_copy_plan"
+]
