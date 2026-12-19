@@ -182,6 +182,18 @@ class CaleffiOptionsFlow(OptionsFlow):
         def opt(key, default=""):
             return vol.Optional(key, default=options.get(key, default))
 
+        def opt_entity(key):
+            # An EntitySelector rejects "" as an invalid entity ID, so an
+            # empty default makes HA fail to load the whole options flow
+            # (400 Bad Request). Pre-fill with a suggested value only when
+            # an entity is actually stored; clearing stays possible.
+            current = options.get(key)
+            if current:
+                return vol.Optional(
+                    key, description={"suggested_value": current}
+                )
+            return vol.Optional(key)
+
         schema = vol.Schema(
             {
                 req(CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN): _number(1, 120, unit="min"),
@@ -200,15 +212,15 @@ class CaleffiOptionsFlow(OptionsFlow):
                 req(CONF_WINDOW_REQUIRE_HEATING, DEFAULT_WINDOW_REQUIRE_HEATING): selector.BooleanSelector(),
                 # Away / pre-heat (off by default, entities user-chosen)
                 req(CONF_PREHEAT_ENABLED, DEFAULT_PREHEAT_ENABLED): selector.BooleanSelector(),
-                opt(CONF_PRESENCE_ENTITY): selector.EntitySelector(
+                opt_entity(CONF_PRESENCE_ENTITY): selector.EntitySelector(
                     selector.EntitySelectorConfig(
                         domain=["person", "device_tracker", "binary_sensor", "input_boolean", "group"]
                     )
                 ),
-                opt(CONF_WEATHER_ENTITY): selector.EntitySelector(
+                opt_entity(CONF_WEATHER_ENTITY): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain=["weather", "sensor"])
                 ),
-                opt(CONF_RETURN_TIME_ENTITY): selector.EntitySelector(
+                opt_entity(CONF_RETURN_TIME_ENTITY): selector.EntitySelector(
                     selector.EntitySelectorConfig(
                         domain=["input_datetime", "sensor", "datetime"]
                     )
