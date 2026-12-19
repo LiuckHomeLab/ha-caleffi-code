@@ -22,6 +22,9 @@ for _name in [
     "homeassistant.helpers.config_validation",
     "homeassistant.helpers.aiohttp_client",
     "homeassistant.helpers.update_coordinator",
+    "homeassistant.helpers.storage",
+    "homeassistant.util",
+    "homeassistant.util.dt",
     "homeassistant.exceptions",
 ]:
     sys.modules.setdefault(_name, MagicMock())

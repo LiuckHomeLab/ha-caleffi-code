@@ -31,6 +31,10 @@ async def async_setup_entry(
         CaleffiZoneProblem(coordinator, key)
         for key in coordinator.data["zones"]
     ]
+    entities.extend(
+        CaleffiWindowOpen(coordinator, key)
+        for key in coordinator.data["zones"]
+    )
     entities.append(CaleffiHeatingActive(coordinator))
     entities.append(CaleffiLowBattery(coordinator))
     entities.append(CaleffiWeakSignal(coordinator))
@@ -211,3 +215,39 @@ class CaleffiWeakSignal(_CaleffiDeviceAlert):
     def __init__(self, coordinator: CaleffiCoordinator) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{DOMAIN}_weak_signal"
+
+
+class CaleffiWindowOpen(CaleffiZoneEntity, BinarySensorEntity):
+    """On when a fast temperature drop suggests an open window."""
+
+    _attr_device_class = BinarySensorDeviceClass.WINDOW
+    _attr_translation_key = "window_open"
+
+    def __init__(self, coordinator: CaleffiCoordinator, zone_key: str) -> None:
+        super().__init__(coordinator, zone_key)
+        self._attr_unique_id = f"{DOMAIN}_{zone_key}_window_open"
+        zone = self.zone or {}
+        self._attr_suggested_object_id = (
+            f"caleffi_{slugify(str(zone.get('name', 'zona')))}_finestra_aperta"
+        )
+        self._attr_name = f"Finestra aperta {zone.get('name', 'zona')}"
+
+    @property
+    def _window(self) -> dict[str, Any]:
+        return ((self.coordinator.data or {}).get("window") or {}).get(
+            self._zone_key, {}
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._window.get("aperta"))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        window = self._window
+        return {
+            "zona": (self.zone or {}).get("name"),
+            "abilitata": window.get("abilitata"),
+            "calo_rilevato": window.get("calo"),
+            "temperatura_prima": window.get("temperatura_prima"),
+        }

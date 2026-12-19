@@ -29,7 +29,28 @@
           "scan_interval_min": "Polling interval (minutes)",
           "battery_threshold": "Low battery threshold",
           "rssi_threshold": "Weak signal threshold (RSSI)",
-          "notify_service": "Notification service (optional, e.g. notify.family)"
+          "notify_service": "Notification service (optional, e.g. notify.family)",
+          "forecast_horizon_days": "Battery replacement forecast horizon (days)",
+          "trend_min_span_days": "Trend: minimum observed days before forecasting",
+          "trend_min_samples": "Trend: minimum samples before forecasting",
+          "trend_retention_days": "Trend: sample retention (days)",
+          "window_enabled": "Open-window detection",
+          "window_drop_c": "Window: temperature drop",
+          "window_minutes": "Window: drop time window (minutes)",
+          "window_require_heating": "Window: only while zone is heating",
+          "preheat_enabled": "Away / pre-heat automation (off by default)",
+          "presence_entity": "Presence entity (person, tracker, binary sensor)",
+          "weather_entity": "Weather / outdoor temperature entity",
+          "return_time_entity": "Planned return time entity",
+          "away_delay_min": "Away delay before switching zones (minutes)",
+          "away_preset": "Away preset",
+          "preheat_lead_min": "Pre-heat base lead (minutes)",
+          "preheat_lead_per_degree": "Extra lead per °C below reference (min/°C)",
+          "preheat_ref_outdoor_c": "Reference outdoor temperature",
+          "preheat_max_lead_min": "Maximum pre-heat lead (minutes)",
+          "comfort_temp_c": "Pre-heat comfort temperature (0 = resume schedule)",
+          "max_temp_c": "Maximum temperature automation may set",
+          "frost_temp_c": "Frost protection temperature"
         }
       }
     }
@@ -47,6 +68,9 @@
       },
       "weak_signal": {
         "name": "Weak Caleffi signal"
+      },
+      "window_open": {
+        "name": "Open window"
       }
     },
     "climate": {
@@ -77,6 +101,9 @@
       },
       "device_battery": {
         "name": "Device battery"
+      },
+      "battery_replacement": {
+        "name": "Caleffi batteries to replace"
       }
     },
     "select": {
@@ -89,6 +116,44 @@
           "party": "Boost",
           "off": "Off"
         }
+      }
+    }
+  },
+  "services": {
+    "copy_zone_settings": {
+      "name": "Copy zone settings",
+      "description": "Preview (dry-run, default) or copy mode and setpoint from one zone to others. The weekly schedule is not exposed by the known Caleffi API and is not copied.",
+      "fields": {
+        "source_zone": {
+          "name": "Source zone",
+          "description": "Zone name or key to copy from."
+        },
+        "target_zones": {
+          "name": "Target zones",
+          "description": "Zone names or keys to copy to."
+        },
+        "dry_run": {
+          "name": "Dry run (preview only)",
+          "description": "On: return a preview and change nothing."
+        },
+        "include_preset": {
+          "name": "Copy mode/preset"
+        },
+        "include_setpoint": {
+          "name": "Copy setpoint"
+        },
+        "config_entry_id": {
+          "name": "Configuration"
+        }
+      }
+    }
+  },
+  "selector": {
+    "away_preset": {
+      "options": {
+        "eco": "Eco",
+        "holiday": "Holiday",
+        "off": "Off"
       }
     }
   }

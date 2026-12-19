@@ -22,14 +22,54 @@ from .api import (
 _LOGGER = logging.getLogger(__name__)
 
 from .const import (
+    AWAY_PRESETS,
+    CONF_AWAY_DELAY_MIN,
+    CONF_AWAY_PRESET,
     CONF_BATTERY_THRESHOLD,
+    CONF_COMFORT_TEMP_C,
+    CONF_FORECAST_HORIZON_DAYS,
+    CONF_FROST_TEMP_C,
+    CONF_MAX_TEMP_C,
     CONF_NOTIFY_SERVICE,
+    CONF_PREHEAT_ENABLED,
+    CONF_PREHEAT_LEAD_MIN,
+    CONF_PREHEAT_LEAD_PER_DEGREE,
+    CONF_PREHEAT_MAX_LEAD_MIN,
+    CONF_PREHEAT_REF_OUTDOOR_C,
+    CONF_PRESENCE_ENTITY,
+    CONF_RETURN_TIME_ENTITY,
     CONF_RSSI_THRESHOLD,
     CONF_SCAN_INTERVAL_MIN,
+    CONF_TREND_MIN_SAMPLES,
+    CONF_TREND_MIN_SPAN_DAYS,
+    CONF_TREND_RETENTION_DAYS,
+    CONF_WEATHER_ENTITY,
+    CONF_WINDOW_DROP_C,
+    CONF_WINDOW_ENABLED,
+    CONF_WINDOW_MINUTES,
+    CONF_WINDOW_REQUIRE_HEATING,
+    DEFAULT_AWAY_DELAY_MIN,
+    DEFAULT_AWAY_PRESET,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_COMFORT_TEMP_C,
+    DEFAULT_FORECAST_HORIZON_DAYS,
+    DEFAULT_FROST_TEMP_C,
+    DEFAULT_MAX_TEMP_C,
     DEFAULT_NOTIFY_SERVICE,
+    DEFAULT_PREHEAT_ENABLED,
+    DEFAULT_PREHEAT_LEAD_MIN,
+    DEFAULT_PREHEAT_LEAD_PER_DEGREE,
+    DEFAULT_PREHEAT_MAX_LEAD_MIN,
+    DEFAULT_PREHEAT_REF_OUTDOOR_C,
     DEFAULT_RSSI_THRESHOLD,
     DEFAULT_SCAN_INTERVAL_MIN,
+    DEFAULT_TREND_MIN_SAMPLES,
+    DEFAULT_TREND_MIN_SPAN_DAYS,
+    DEFAULT_TREND_RETENTION_DAYS,
+    DEFAULT_WINDOW_DROP_C,
+    DEFAULT_WINDOW_ENABLED,
+    DEFAULT_WINDOW_MINUTES,
+    DEFAULT_WINDOW_REQUIRE_HEATING,
     DOMAIN,
 )
 
@@ -97,8 +137,30 @@ class CaleffiConfigFlow(ConfigFlow, domain=DOMAIN):
         return CaleffiOptionsFlow(config_entry)
 
 
+# Optional text/entity options: clearing one in the form must delete
+# the stored value, never resurrect it on the next save.
+OPTIONAL_TEXT_OPTIONS = (
+    CONF_NOTIFY_SERVICE,
+    CONF_PRESENCE_ENTITY,
+    CONF_WEATHER_ENTITY,
+    CONF_RETURN_TIME_ENTITY,
+)
+
+
+def _number(minimum, maximum, step=1, unit=None):
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=minimum,
+            max=maximum,
+            step=step,
+            mode=selector.NumberSelectorMode.BOX,
+            unit_of_measurement=unit,
+        )
+    )
+
+
 class CaleffiOptionsFlow(OptionsFlow):
-    """Options: polling interval and battery/RSSI alert thresholds."""
+    """Options: polling, alerts, trends, window, away/pre-heat."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         self._entry = config_entry
@@ -107,60 +169,65 @@ class CaleffiOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         if user_input is not None:
-            # Complete options copy: an explicitly cleared notify
-            # service stays cleared instead of resurrecting later.
             data = dict(self._entry.options)
             data.update(user_input)
-            data[CONF_NOTIFY_SERVICE] = str(
-                user_input.get(CONF_NOTIFY_SERVICE) or ""
-            ).strip()
+            for key in OPTIONAL_TEXT_OPTIONS:
+                data[key] = str(user_input.get(key) or "").strip()
             return self.async_create_entry(title="", data=data)
         options = self._entry.options
+
+        def req(key, default):
+            return vol.Required(key, default=options.get(key, default))
+
+        def opt(key, default=""):
+            return vol.Optional(key, default=options.get(key, default))
+
         schema = vol.Schema(
             {
-                vol.Required(
-                    CONF_SCAN_INTERVAL_MIN,
-                    default=options.get(
-                        CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN
-                    ),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=1, max=120, step=1, mode=selector.NumberSelectorMode.BOX
+                req(CONF_SCAN_INTERVAL_MIN, DEFAULT_SCAN_INTERVAL_MIN): _number(1, 120, unit="min"),
+                req(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD): _number(0, 100, unit="%"),
+                req(CONF_RSSI_THRESHOLD, DEFAULT_RSSI_THRESHOLD): _number(0, 150),
+                opt(CONF_NOTIFY_SERVICE, DEFAULT_NOTIFY_SERVICE): selector.TextSelector(),
+                # Trend forecast
+                req(CONF_FORECAST_HORIZON_DAYS, DEFAULT_FORECAST_HORIZON_DAYS): _number(1, 365, unit="d"),
+                req(CONF_TREND_MIN_SPAN_DAYS, DEFAULT_TREND_MIN_SPAN_DAYS): _number(1, 90, unit="d"),
+                req(CONF_TREND_MIN_SAMPLES, DEFAULT_TREND_MIN_SAMPLES): _number(3, 50),
+                req(CONF_TREND_RETENTION_DAYS, DEFAULT_TREND_RETENTION_DAYS): _number(30, 730, unit="d"),
+                # Open-window detection
+                req(CONF_WINDOW_ENABLED, DEFAULT_WINDOW_ENABLED): selector.BooleanSelector(),
+                req(CONF_WINDOW_DROP_C, DEFAULT_WINDOW_DROP_C): _number(0.5, 5, step=0.1, unit="°C"),
+                req(CONF_WINDOW_MINUTES, DEFAULT_WINDOW_MINUTES): _number(5, 60, unit="min"),
+                req(CONF_WINDOW_REQUIRE_HEATING, DEFAULT_WINDOW_REQUIRE_HEATING): selector.BooleanSelector(),
+                # Away / pre-heat (off by default, entities user-chosen)
+                req(CONF_PREHEAT_ENABLED, DEFAULT_PREHEAT_ENABLED): selector.BooleanSelector(),
+                opt(CONF_PRESENCE_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["person", "device_tracker", "binary_sensor", "input_boolean", "group"]
                     )
                 ),
-                vol.Required(
-                    CONF_BATTERY_THRESHOLD,
-                    default=options.get(
-                        CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD
-                    ),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0,
-                        max=100,
-                        step=1,
-                        mode=selector.NumberSelectorMode.BOX,
-                        unit_of_measurement="%",
+                opt(CONF_WEATHER_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain=["weather", "sensor"])
+                ),
+                opt(CONF_RETURN_TIME_ENTITY): selector.EntitySelector(
+                    selector.EntitySelectorConfig(
+                        domain=["input_datetime", "sensor", "datetime"]
                     )
                 ),
-                vol.Required(
-                    CONF_RSSI_THRESHOLD,
-                    default=options.get(
-                        CONF_RSSI_THRESHOLD, DEFAULT_RSSI_THRESHOLD
-                    ),
-                ): selector.NumberSelector(
-                    selector.NumberSelectorConfig(
-                        min=0,
-                        max=150,
-                        step=1,
-                        mode=selector.NumberSelectorMode.BOX,
+                req(CONF_AWAY_DELAY_MIN, DEFAULT_AWAY_DELAY_MIN): _number(0, 720, unit="min"),
+                req(CONF_AWAY_PRESET, DEFAULT_AWAY_PRESET): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=AWAY_PRESETS,
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                        translation_key="away_preset",
                     )
                 ),
-                vol.Optional(
-                    CONF_NOTIFY_SERVICE,
-                    default=options.get(
-                        CONF_NOTIFY_SERVICE, DEFAULT_NOTIFY_SERVICE
-                    ),
-                ): selector.TextSelector(),
+                req(CONF_PREHEAT_LEAD_MIN, DEFAULT_PREHEAT_LEAD_MIN): _number(0, 360, unit="min"),
+                req(CONF_PREHEAT_LEAD_PER_DEGREE, DEFAULT_PREHEAT_LEAD_PER_DEGREE): _number(0, 60, step=0.5, unit="min/°C"),
+                req(CONF_PREHEAT_REF_OUTDOOR_C, DEFAULT_PREHEAT_REF_OUTDOOR_C): _number(-10, 25, step=0.5, unit="°C"),
+                req(CONF_PREHEAT_MAX_LEAD_MIN, DEFAULT_PREHEAT_MAX_LEAD_MIN): _number(0, 720, unit="min"),
+                req(CONF_COMFORT_TEMP_C, DEFAULT_COMFORT_TEMP_C): _number(0, 30, step=0.5, unit="°C"),
+                req(CONF_MAX_TEMP_C, DEFAULT_MAX_TEMP_C): _number(10, 30, step=0.5, unit="°C"),
+                req(CONF_FROST_TEMP_C, DEFAULT_FROST_TEMP_C): _number(1, 15, step=0.5, unit="°C"),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema)

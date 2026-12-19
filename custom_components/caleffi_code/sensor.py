@@ -35,6 +35,7 @@ async def async_setup_entry(
     ]
     entities.append(CaleffiActiveZones(coordinator))
     entities.append(CaleffiBoilerHoursToday(coordinator))
+    entities.append(CaleffiBatteryReplacement(coordinator))
     async_add_entities(entities)
 
     # Battery sensor per zone device (valve head, sensor, ...).
@@ -219,6 +220,10 @@ class CaleffiDeviceBattery(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         device = self.device or {}
+        trend = (
+            ((self.coordinator.data or {}).get("trends") or {}).get("devices")
+            or {}
+        ).get(self._device_key) or {}
         return {
             "zona": device.get("zone_name"),
             "dispositivo": device.get("name"),
@@ -232,4 +237,59 @@ class CaleffiDeviceBattery(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
             "allarmi_codice": f"0x{alarm_bitmask(device.get('alarms')):04X}",
             "firmware": device.get("firmware_version"),
             "hardware": device.get("hardware_version"),
+            "trend_batteria": trend.get("battery"),
+            "trend_rssi": trend.get("rssi"),
+        }
+
+
+class CaleffiBatteryReplacement(
+    CoordinatorEntity[CaleffiCoordinator], SensorEntity
+):
+    """Devices whose battery forecast reaches the threshold soon.
+
+    Count of devices at/below the battery threshold or forecast to
+    reach it within the configured horizon. Devices with too little
+    history have no forecast and are never counted on a guess.
+    """
+
+    _attr_icon = "mdi:battery-alert-variant-outline"
+    _attr_translation_key = "battery_replacement"
+    _attr_suggested_object_id = "caleffi_batterie_da_sostituire"
+    _attr_name = "Batterie Caleffi da sostituire"
+    _attr_native_unit_of_measurement = "dispositivi"
+
+    def __init__(self, coordinator: CaleffiCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{DOMAIN}_battery_replacement"
+
+    @property
+    def _trends(self) -> dict:
+        return (self.coordinator.data or {}).get("trends") or {}
+
+    @property
+    def native_value(self) -> int:
+        return len(self._trends.get("da_sostituire") or [])
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        trends = self._trends
+        return {
+            "orizzonte_giorni": trends.get("orizzonte_giorni"),
+            "dispositivi": [
+                (
+                    f"{e['dispositivo']}: {e['batteria']:.0f}%"
+                    + (
+                        f", ~{e['giorni_stimati']:.0f} giorni"
+                        if e.get("giorni_stimati")
+                        else ", già sotto soglia"
+                    )
+                )
+                for e in trends.get("da_sostituire") or []
+                if e.get("batteria") is not None
+            ],
+            "rssi_in_degrado": [
+                f"{e['dispositivo']}: RSSI {e['rssi']:.0f}"
+                for e in trends.get("rssi_in_degrado") or []
+                if e.get("rssi") is not None
+            ],
         }

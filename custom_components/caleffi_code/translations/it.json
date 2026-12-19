@@ -29,7 +29,28 @@
           "scan_interval_min": "Intervallo aggiornamento (minuti)",
           "battery_threshold": "Soglia batteria scarica",
           "rssi_threshold": "Soglia segnale debole (RSSI)",
-          "notify_service": "Servizio notifica (facoltativo, es. notify.famiglia)"
+          "notify_service": "Servizio notifica (facoltativo, es. notify.famiglia)",
+          "forecast_horizon_days": "Orizzonte previsione sostituzione batterie (giorni)",
+          "trend_min_span_days": "Trend: giorni minimi osservati prima della previsione",
+          "trend_min_samples": "Trend: campioni minimi prima della previsione",
+          "trend_retention_days": "Trend: conservazione campioni (giorni)",
+          "window_enabled": "Rilevamento finestra aperta",
+          "window_drop_c": "Finestra: calo temperatura",
+          "window_minutes": "Finestra: finestra temporale del calo (minuti)",
+          "window_require_heating": "Finestra: solo con zona in riscaldamento",
+          "preheat_enabled": "Automazione assenza / pre-riscaldamento (spenta di default)",
+          "presence_entity": "Entità presenza (persona, tracker, binary sensor)",
+          "weather_entity": "Entità meteo / temperatura esterna",
+          "return_time_entity": "Entità orario di rientro previsto",
+          "away_delay_min": "Ritardo assenza prima di cambiare le zone (minuti)",
+          "away_preset": "Preset in assenza",
+          "preheat_lead_min": "Anticipo base pre-riscaldamento (minuti)",
+          "preheat_lead_per_degree": "Anticipo extra per °C sotto il riferimento (min/°C)",
+          "preheat_ref_outdoor_c": "Temperatura esterna di riferimento",
+          "preheat_max_lead_min": "Anticipo massimo pre-riscaldamento (minuti)",
+          "comfort_temp_c": "Temperatura comfort pre-riscaldamento (0 = riprendi programmazione)",
+          "max_temp_c": "Temperatura massima impostabile dall'automazione",
+          "frost_temp_c": "Temperatura protezione antigelo"
         }
       }
     }
@@ -47,6 +68,9 @@
       },
       "weak_signal": {
         "name": "Segnale Caleffi debole"
+      },
+      "window_open": {
+        "name": "Finestra aperta"
       }
     },
     "climate": {
@@ -77,6 +101,9 @@
       },
       "device_battery": {
         "name": "Batteria dispositivo"
+      },
+      "battery_replacement": {
+        "name": "Batterie Caleffi da sostituire"
       }
     },
     "select": {
@@ -89,6 +116,44 @@
           "party": "Boost",
           "off": "Off"
         }
+      }
+    }
+  },
+  "services": {
+    "copy_zone_settings": {
+      "name": "Copia impostazioni zona",
+      "description": "Anteprima (dry-run, default) o copia di modo e setpoint da una zona ad altre. La programmazione settimanale non è esposta dall'API Caleffi nota e non viene copiata.",
+      "fields": {
+        "source_zone": {
+          "name": "Zona sorgente",
+          "description": "Nome o chiave della zona da cui copiare."
+        },
+        "target_zones": {
+          "name": "Zone di destinazione",
+          "description": "Nomi o chiavi delle zone su cui copiare."
+        },
+        "dry_run": {
+          "name": "Dry run (solo anteprima)",
+          "description": "Attivo: restituisce l'anteprima e non cambia nulla."
+        },
+        "include_preset": {
+          "name": "Copia modo/preset"
+        },
+        "include_setpoint": {
+          "name": "Copia setpoint"
+        },
+        "config_entry_id": {
+          "name": "Configurazione"
+        }
+      }
+    }
+  },
+  "selector": {
+    "away_preset": {
+      "options": {
+        "eco": "Eco",
+        "holiday": "Vacanza",
+        "off": "Spento"
       }
     }
   }

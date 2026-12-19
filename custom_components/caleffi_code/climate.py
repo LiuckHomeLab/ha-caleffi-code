@@ -55,12 +55,12 @@ class CaleffiClimate(CaleffiZoneEntity, ClimateEntity):
         return str(zone["name"]) if zone else None
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         zone = self.zone
         return zone["temp_room"] if zone else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         zone = self.zone
         return zone["temp_set"] if zone else None
 
@@ -83,7 +83,7 @@ class CaleffiClimate(CaleffiZoneEntity, ClimateEntity):
     def hvac_action(self) -> HVACAction:
         if self.hvac_mode == HVACMode.OFF:
             return HVACAction.OFF
-        current, target = self.current_temperature, self.target_temperature
+        current, target = self.native_current_temperature, self.native_target_temperature
         if current is not None and target is not None and current < target - 0.2:
             return HVACAction.HEATING
         return HVACAction.IDLE

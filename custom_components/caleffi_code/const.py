@@ -2,7 +2,7 @@
 
 DOMAIN = "caleffi_code"
 NAME = "Caleffi CODE"
-VERSION = "0.1.15"
+VERSION = "0.2.0"
 
 API_BASE_URL = "https://connect.caleffi.com/api/v4/"
 APP_VERSION = "1.5.1"
@@ -19,6 +19,61 @@ DEFAULT_NOTIFY_SERVICE = ""
 # A device already in alert clears only above threshold + hysteresis,
 # so values hovering around the threshold do not re-notify every poll.
 ALERT_HYSTERESIS = 5
+
+# Battery/RSSI trend forecast (persistent samples in HA storage).
+CONF_FORECAST_HORIZON_DAYS = "forecast_horizon_days"
+DEFAULT_FORECAST_HORIZON_DAYS = 30
+CONF_TREND_MIN_SPAN_DAYS = "trend_min_span_days"
+DEFAULT_TREND_MIN_SPAN_DAYS = 7
+CONF_TREND_MIN_SAMPLES = "trend_min_samples"
+DEFAULT_TREND_MIN_SAMPLES = 5
+CONF_TREND_RETENTION_DAYS = "trend_retention_days"
+DEFAULT_TREND_RETENTION_DAYS = 180
+# Minimum decline that counts as degrading (per day).
+BATTERY_MIN_SLOPE_PER_DAY = 0.05  # %/day
+RSSI_MIN_SLOPE_PER_DAY = 0.1  # RSSI points/day
+BATTERY_RESET_JUMP = 10  # % upward jump = battery replaced
+
+# Open-window detection from temperature drop.
+CONF_WINDOW_ENABLED = "window_enabled"
+DEFAULT_WINDOW_ENABLED = True
+CONF_WINDOW_DROP_C = "window_drop_c"
+DEFAULT_WINDOW_DROP_C = 1.5
+CONF_WINDOW_MINUTES = "window_minutes"
+DEFAULT_WINDOW_MINUTES = 15
+CONF_WINDOW_REQUIRE_HEATING = "window_require_heating"
+DEFAULT_WINDOW_REQUIRE_HEATING = True
+
+# Away / pre-heat automation. Disabled by default, no personal
+# entity defaults: presence, weather and return-time entities are
+# chosen by the user in the options.
+CONF_PREHEAT_ENABLED = "preheat_enabled"
+DEFAULT_PREHEAT_ENABLED = False
+CONF_PRESENCE_ENTITY = "presence_entity"
+CONF_WEATHER_ENTITY = "weather_entity"
+CONF_RETURN_TIME_ENTITY = "return_time_entity"
+CONF_AWAY_DELAY_MIN = "away_delay_min"
+DEFAULT_AWAY_DELAY_MIN = 30
+CONF_AWAY_PRESET = "away_preset"
+DEFAULT_AWAY_PRESET = "eco"
+AWAY_PRESETS = ["eco", "holiday", "off"]
+CONF_PREHEAT_LEAD_MIN = "preheat_lead_min"
+DEFAULT_PREHEAT_LEAD_MIN = 45
+CONF_PREHEAT_LEAD_PER_DEGREE = "preheat_lead_per_degree"
+DEFAULT_PREHEAT_LEAD_PER_DEGREE = 5
+CONF_PREHEAT_REF_OUTDOOR_C = "preheat_ref_outdoor_c"
+DEFAULT_PREHEAT_REF_OUTDOOR_C = 5
+CONF_PREHEAT_MAX_LEAD_MIN = "preheat_max_lead_min"
+DEFAULT_PREHEAT_MAX_LEAD_MIN = 180
+CONF_COMFORT_TEMP_C = "comfort_temp_c"
+DEFAULT_COMFORT_TEMP_C = 0  # 0 = resume schedule (auto)
+CONF_MAX_TEMP_C = "max_temp_c"
+DEFAULT_MAX_TEMP_C = 23
+CONF_FROST_TEMP_C = "frost_temp_c"
+DEFAULT_FROST_TEMP_C = 5
+
+SERVICE_COPY_ZONE_SETTINGS = "copy_zone_settings"
+EVENT_WINDOW_OPENED = "caleffi_code_window_opened"
 
 # Quick function values from the official app (it.wical.model.QuickFun):
 # AUTO=0 ECO=1 HOLIDAY=2 MANUAL=3 OFF=4 PARTY=5 CLEANING=6 FORCED_OFF=7
