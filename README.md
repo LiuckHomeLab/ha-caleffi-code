@@ -1,5 +1,7 @@
 # Caleffi CODE per Home Assistant
 
+![Caleffi CODE](custom_components/caleffi_code/brand/logo.png)
+
 Integrazione custom che collega il sistema di termoregolazione **Caleffi CODE®**
 (gateway normali e PRO, teste Comfort Control, sensori) a Home Assistant
 tramite il cloud Caleffi usato dall'app ufficiale. Ogni zona diventa
