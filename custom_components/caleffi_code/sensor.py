@@ -20,7 +20,7 @@ from .api import alarm_bitmask, decode_alarms
 from .const import DOMAIN
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity, slugify
-from .state import battery_object_id, battery_sensor_name
+from .state import active_zone_names, battery_object_id, battery_sensor_name
 
 
 async def async_setup_entry(
@@ -83,7 +83,7 @@ class CaleffiZoneTemperature(CaleffiZoneEntity, SensorEntity):
 
 
 class CaleffiActiveZones(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
-    """Number of zones currently on (quick function not off)."""
+    """Number of zones really calling for heat right now."""
 
     _attr_icon = "mdi:radiator"
     _attr_translation_key = "active_zones"
@@ -97,17 +97,13 @@ class CaleffiActiveZones(CoordinatorEntity[CaleffiCoordinator], SensorEntity):
     def native_value(self) -> int:
         if not self.coordinator.data:
             return 0
-        return sum(
-            1
-            for zone in self.coordinator.data["zones"].values()
-            if zone.get("quick_fun") not in ("off", "forced_off", None)
-        )
+        return len(active_zone_names(self.coordinator.data["zones"]))
 
 
 class CaleffiBoilerHoursToday(
     CoordinatorEntity[CaleffiCoordinator], RestoreEntity, SensorEntity
 ):
-    """Hours today with at least one zone on (boiler proxy).
+    """Hours today with at least one zone calling for heat (boiler proxy).
 
     Accumulates between coordinator polls, resets at local midnight and
     restores after restart. state_class total with last_reset
@@ -146,10 +142,7 @@ class CaleffiBoilerHoursToday(
     def _active(self) -> bool:
         if not self.coordinator.data:
             return False
-        return any(
-            zone.get("quick_fun") not in ("off", "forced_off", None)
-            for zone in self.coordinator.data["zones"].values()
-        )
+        return bool(active_zone_names(self.coordinator.data["zones"]))
 
     def _handle_coordinator_update(self) -> None:
         now = dt_util.now()

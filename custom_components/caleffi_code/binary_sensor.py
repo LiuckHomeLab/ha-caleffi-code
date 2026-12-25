@@ -92,7 +92,8 @@ class CaleffiZoneProblem(CaleffiZoneEntity, BinarySensorEntity):
 class CaleffiHeatingActive(CoordinatorEntity[CaleffiCoordinator], BinarySensorEntity):
     """On when at least one zone is calling for heat (boiler proxy).
 
-    A zone counts as on when its quick function is not off/forced_off.
+    A zone counts only when really calling for heat (enabled and room
+    below target - 0.2 °C); Auto above target is idle, valve closed.
     History of this entity is the general boiler on/off timeline.
     """
 

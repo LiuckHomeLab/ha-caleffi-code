@@ -7,11 +7,30 @@ from typing import Any
 OFF_QUICK = ("off", "forced_off", None)
 
 
+def zone_is_heating(zone: dict[str, Any]) -> bool:
+    """True only when the zone is really calling for heat.
+
+    Auto/heat mode alone is not demand: with the room already above
+    target the valve is closed and the radiator is off. The cloud API
+    exposes no valve position, so demand is the same hysteresis used
+    for ``hvac_action`` (current below target - 0.2 °C).
+    """
+    if zone.get("quick_fun") in OFF_QUICK or zone.get("summer"):
+        return False
+    try:
+        current = float(zone["temp_room"])
+        target = float(zone["temp_set"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return current < target - 0.2
+
+
 def active_zone_names(zones: dict[str, dict[str, Any]]) -> list[str]:
+    """Names of zones really calling for heat, not merely enabled."""
     return [
         str(zone.get("name"))
         for zone in zones.values()
-        if zone.get("quick_fun") not in OFF_QUICK
+        if zone_is_heating(zone)
     ]
 
 

@@ -18,6 +18,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN, OFF_PRESETS, PRESET_MODES, QUICK_FUN_BY_NAME
 from .coordinator import CaleffiCoordinator
 from .entity import CaleffiZoneEntity
+from .state import zone_is_heating
 
 
 async def async_setup_entry(
@@ -83,8 +84,7 @@ class CaleffiClimate(CaleffiZoneEntity, ClimateEntity):
     def hvac_action(self) -> HVACAction:
         if self.hvac_mode == HVACMode.OFF:
             return HVACAction.OFF
-        current, target = self.native_current_temperature, self.native_target_temperature
-        if current is not None and target is not None and current < target - 0.2:
+        if self.zone and zone_is_heating(self.zone):
             return HVACAction.HEATING
         return HVACAction.IDLE
 
@@ -98,6 +98,7 @@ class CaleffiClimate(CaleffiZoneEntity, ClimateEntity):
             "quick_function_value": zone.get("quick_fun_value"),
             "devices": zone.get("dev_count"),
             "summer": zone.get("summer"),
+            "richiesta_calore": zone_is_heating(zone) if zone else False,
         }
 
     async def async_set_temperature(self, **kwargs: Any) -> None:

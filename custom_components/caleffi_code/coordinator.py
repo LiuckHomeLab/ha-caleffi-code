@@ -78,7 +78,13 @@ from .logic import (
     plan_zone_copy,
     record_sample,
 )
-from .state import DeviceAlertTracker, device_rssi, merge_devices, merge_zones
+from .state import (
+    DeviceAlertTracker,
+    device_rssi,
+    merge_devices,
+    merge_zones,
+    zone_is_heating,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -304,7 +310,7 @@ class CaleffiCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     ),
                 )
                 self._window_detectors[key] = detector
-            heating = zone.get("quick_fun") not in ("off", "forced_off", None)
+            heating = zone_is_heating(zone)
             opened = detector.observe(now, zone.get("temp_room"), heating)
             if opened:
                 self.hass.bus.async_fire(

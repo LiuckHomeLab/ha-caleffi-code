@@ -168,6 +168,28 @@ def test_merge_zones_partial():
     assert zones["SN_1"]["quick_fun"] == "off"
 
 
+def test_active_zones_only_real_heat_demand():
+    from caleffi_code.state import active_zone_names, zone_is_heating
+
+    zones = {
+        # Screenshot regression: Auto, room above target, radiator off.
+        "sala": {"name": "Sala / Cucina", "quick_fun": "auto",
+                 "temp_room": 20.2, "temp_set": 18.0},
+        "camera": {"name": "Camera", "quick_fun": "auto",
+                   "temp_room": 17.6, "temp_set": 18.0},
+        "bagno": {"name": "Bagno", "quick_fun": "auto",
+                  "temp_room": 18.4, "temp_set": 18.0},
+        "off": {"name": "Lavanderia", "quick_fun": "forced_off",
+                "temp_room": 14.8, "temp_set": 20.0},
+        "unknown": {"name": "Studio", "quick_fun": "auto",
+                    "temp_room": None, "temp_set": 20.0},
+        "summer": {"name": "Taverna", "quick_fun": "auto", "summer": True,
+                   "temp_room": 15.0, "temp_set": 20.0},
+    }
+    assert zone_is_heating(zones["sala"]) is False
+    assert active_zone_names(zones) == ["Camera"]
+
+
 def test_heating_debouncer():
     from caleffi_code.state import HeatingDebouncer
 
@@ -332,6 +354,7 @@ if __name__ == "__main__":
     test_refresh_on_401()
     test_relogin_when_refresh_fails()
     test_merge_zones_partial()
+    test_active_zones_only_real_heat_demand()
     test_heating_debouncer()
     test_parse_device_battery()
     test_extract_devices_shapes()
